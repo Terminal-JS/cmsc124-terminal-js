@@ -16,7 +16,7 @@ pub struct RuntimeError {
 }
 
 impl RuntimeError {
-    fn new(token: &Token, message: &str) -> Self {
+    pub fn new(token: &Token, message: &str) -> Self {
         RuntimeError { message: message.to_string(), line: token.line() }
     }
 }
