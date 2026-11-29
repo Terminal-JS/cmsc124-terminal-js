@@ -294,6 +294,24 @@ impl Interpreter {
         }
     }
 
+    // runs `stmts` inside `scope`, then puts the previous scope back no
+    // matter how we leave. without the restore, a runtime error in a block
+    // would leave the REPL running inside a scope that has already ended
+    pub fn execute_block(&mut self, stmts: &[Stmt], scope: EnvRef) -> Result<(), RuntimeError> {
+        let previous = mem::replace(&mut self.env, scope);
+
+        let mut result = Ok(());
+        for stmt in stmts {
+            if let Err(err) = self.execute(stmt) {
+                result = Err(err);
+                break;
+            }
+        }
+
+        self.env = previous;
+        result
+    }
+
     // pub fn execute(&mut self, stmt: &Stmt) -> Result<(), RuntimeError> {
     //     todo!()
     // }
