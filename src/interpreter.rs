@@ -96,71 +96,10 @@ impl Interpreter {
                 self.apply_binary(operator, left, right)
             }
 
-            fn apply_binary(&self, operator: &Token, left: Value, right: Value) -> EvalResult {
-
-                match operator.token_type() {
-                    // + adds two numbers or joins two strings, nothing else
-                    TokenType::Plus => match (&left, &right) {
-                        (Value::Number(a), Value::Number(b)) => Ok(Value::Number(a + b)),
-                        (Value::Str(a), Value::Str(b)) => Ok(Value::Str(format!("{a}{b}"))),
-                        _ => Err(RuntimeError::new(
-                            operator,
-                            "Operands must be two numbers or two strings.",
-                        )),
-                    },
-                    TokenType::Minus => {
-                        let (a, b) = check_binary_num(operator, &left, &right)?;
-                        Ok(Value::Number(a - b))
-                    }
-                    TokenType::Star => {
-                        let (a, b) = check_binary_num(operator, &left, &right)?;
-                        Ok(Value::Number(a * b))
-                    }
-                    TokenType::Slash => {
-                        let (a, b) = check_binary_num(operator, &left, &right)?;
-                        if b == 0.0 {
-                            return Err(RuntimeError::new(operator, "Division by zero."));
-                        }
-                        Ok(Value::Number(a / b))
-                    }
-
-                    TokenType::Percent => {
-                        let (a, b) = check_binary_num(operator, &left, &right)?;
-                        if b == 0.0 {
-                            return Err(RuntimeError::new(operator, "Division by zero."));
-                        }
-                        Ok(Value::Number(a % b))
-                    }
-
-                    // comparison and equality
-                    TokenType::Greater => {
-                        let (a, b) = check_binary_num(operator, &left, &right)?;
-                        Ok(Value::Bool(a > b))
-                    }
-                    TokenType::GreaterEqual => {
-                        let (a, b) = check_binary_num(operator, &left, &right)?;
-                        Ok(Value::Bool(a >= b))
-                    }
-                    TokenType::Less => {
-                        let (a, b) = check_binary_num(operator, &left, &right)?;
-                        Ok(Value::Bool(a < b))
-                    }
-                    TokenType::LessEqual => {
-                        let (a, b) = check_binary_num(operator, &left, &right)?;
-                        Ok(Value::Bool(a <= b))
-                    }
-                    // equality works on any pair of types; values of different
-                    // types are never equal (1 == "1" is false, no error)
-                    TokenType::EqualEqual => Ok(Value::Bool(left == right)),
-                    TokenType::BangEqual => Ok(Value::Bool(left != right)),
-
-                    _ => Err(RuntimeError::new(operator, "Unknown binary operator.")),
-                }
-            }
-
-
+            // and / or short-circuit and return the deciding operand itself
+            // so nil or "hello" produces "hello"
             Expr::Logical {left, operator, right} => {
-                let left_val = evaluate(left)?;
+                let left_val = self.evaluate(left)?;
 
                 match operator.token_type() {
                     TokenType::Or => {  // short-circuit: return left's truthiness val
@@ -175,19 +114,103 @@ impl Interpreter {
                 }
 
                 // evaluate right operand if checks above fails
-                evaluate(right)
+                self.evaluate(right)
             }
 
-            // Sukiscript values
-            // no products exist yet until we add statements, so any
-            // product lookup fails and revenue/profit are still zero
-            Expr::Stock(name) | Expr::Price(name) => Err(RuntimeError::new(
-                name,
-                &format!("Unknown product '{}'.", name.lexeme()),
-            )),
-            Expr::Revenue(_) | Expr::Profit(_) => Ok(Value::Number(0.0)),
+            Expr::Variable(name) => self
+                .env
+                .borrow()
+                .get(name.lexeme())
+                .ok_or_else(|| undefined_variable(name)),
+
+            // assignment never creates binding: it updates the nearest 
+            // existing one or fails. the right side is evaluated first so
+            // no borrow of the env is held while it runs
+            Expr::Assign {name, value} => {
+                let value = self.evaluate(value)?;
+                if self.env
+                    .borrow_mut()
+                    .assign(name.lexeme(), value.clone()) {
+                        Ok(value)
+                } else {
+                    Err(undefined_variable(name))
+                }
+            }
+
+            // SukiScript values
+            Expr::Stock(name) => self.product(name).map(|p| Value::Number(p.stock)),
+            Expr::Price(name) => self.product(name).map(|p| Value::Number(p.price)),
+            Expr::Revenue(_) => Ok(Value::Number(self.revenue)),
+            Expr::Profit(_) => {
+                Ok(Value::Number(self.revenue - self.costs - self.expenses))
+            }
         }
     }
+            
+
+    fn apply_binary(&self, operator: &Token, left: Value, right: Value) -> EvalResult {
+
+        match operator.token_type() {
+            // + adds two numbers or joins two strings, nothing else
+            TokenType::Plus => match (&left, &right) {
+                (Value::Number(a), Value::Number(b)) => Ok(Value::Number(a + b)),
+                (Value::Str(a), Value::Str(b)) => Ok(Value::Str(format!("{a}{b}"))),
+                _ => Err(RuntimeError::new(
+                    operator,
+                    "Operands must be two numbers or two strings.",
+                )),
+            },
+            TokenType::Minus => {
+                let (a, b) = check_binary_num(operator, &left, &right)?;
+                Ok(Value::Number(a - b))
+            }
+            TokenType::Star => {
+                let (a, b) = check_binary_num(operator, &left, &right)?;
+                Ok(Value::Number(a * b))
+            }
+            TokenType::Slash => {
+                let (a, b) = check_binary_num(operator, &left, &right)?;
+                if b == 0.0 {
+                    return Err(RuntimeError::new(operator, "Division by zero."));
+                }
+                Ok(Value::Number(a / b))
+            }
+
+            TokenType::Percent => {
+                let (a, b) = check_binary_num(operator, &left, &right)?;
+                if b == 0.0 {
+                    return Err(RuntimeError::new(operator, "Division by zero."));
+                }
+                Ok(Value::Number(a % b))
+            }
+
+            // comparison and equality
+            TokenType::Greater => {
+                let (a, b) = check_binary_num(operator, &left, &right)?;
+                Ok(Value::Bool(a > b))
+            }
+            TokenType::GreaterEqual => {
+                let (a, b) = check_binary_num(operator, &left, &right)?;
+                Ok(Value::Bool(a >= b))
+            }
+            TokenType::Less => {
+                let (a, b) = check_binary_num(operator, &left, &right)?;
+                Ok(Value::Bool(a < b))
+            }
+            TokenType::LessEqual => {
+                let (a, b) = check_binary_num(operator, &left, &right)?;
+                Ok(Value::Bool(a <= b))
+            }
+            // equality works on any pair of types; values of different
+            // types are never equal (1 == "1" is false, no error)
+            TokenType::EqualEqual => Ok(Value::Bool(left == right)),
+            TokenType::BangEqual => Ok(Value::Bool(left != right)),
+
+            _ => Err(RuntimeError::new(operator, "Unknown binary operator.")),
+        }
+    }
+
+    
 
     // evaluates every expression in order, handing each value to `on_value`.
     // stops at the first runtime error. shared by file mode and the REPL
@@ -201,11 +224,11 @@ impl Interpreter {
         Ok(())
     }
 
-    pub fn execute(&mut self, stmt: &Stmt) -> Result<(), RuntimeError> {
-        todo!()
-    }
+    // pub fn execute(&mut self, stmt: &Stmt) -> Result<(), RuntimeError> {
+    //     todo!()
+    // }
 
-    fn exec_product(&mut self, name: &Token, price: &Expr, stock: &Expr) -> Result<(), RuntimeError> {
-            todo!()
-    }
+    // fn exec_product(&mut self, name: &Token, price: &Expr, stock: &Expr) -> Result<(), RuntimeError> {
+    //         todo!()
+    // }
 }
