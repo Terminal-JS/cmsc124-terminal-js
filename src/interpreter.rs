@@ -252,6 +252,48 @@ impl Interpreter {
         Ok(())
     }
 
+    pub fn execute(&mut self, stmt: &Stmt) -> Result<(), RuntimeError> {
+        match stmt {
+            Stmt::Show(expr) => {
+                let value = self.evaluate(expr)?;
+                println!("{value}");
+                Ok(())
+            }
+
+            // value is computed for its side effects (assignment) and dropped
+            Stmt::Expression(expr) => {
+                self.evaluate(expr)?;
+                Ok(())
+            }
+
+            // a block gets a fresh scope enclosed by the current one
+            Stmt::Block(stmts) => {
+                let scope = Environment::child_of(&self.env);
+                self.execute_block(stmts, scope)
+            }
+
+            // `var x;` is nil. define always binds in the CURRENT scope and
+            // never walks outward, which is what makes shadowing work.
+            // redeclaring a name in the same scope is an error
+            Stmt::Var { name, initializer } => {
+                let value = match initializer {
+                    Some(expr) => self.evaluate(expr)?,
+                    None => Value::Nil,
+                };
+                if self.env.borrow_mut().define(name.lexeme(), value) {
+                    Ok(())
+                } else {
+                    Err(RuntimeError::new(
+                        name,
+                        &format!("Variable '{}' already declared in this scope.", name.lexeme()),
+                    ))
+                }
+            }
+
+            Stmt::Product { name, price, stock } => self.exec_product(name, price, stock),
+        }
+    }
+
     // pub fn execute(&mut self, stmt: &Stmt) -> Result<(), RuntimeError> {
     //     todo!()
     // }
