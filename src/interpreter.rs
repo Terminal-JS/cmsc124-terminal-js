@@ -342,6 +342,10 @@ impl Interpreter {
     }
 }
 
+fn undefined_variable(name: &Token) -> RuntimeError {
+    RuntimeError::new(name, &format!("Undefined variable '{}'.", name.lexeme()))
+}
+
     // pub fn execute(&mut self, stmt: &Stmt) -> Result<(), RuntimeError> {
     //     todo!()
     // }
