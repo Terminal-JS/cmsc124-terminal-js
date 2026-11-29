@@ -22,6 +22,10 @@ pub enum Expr {
     }, // logical operations
     Grouping(Box<Expr>), // parenthesized expression
 
+    // variables 
+    Variable(Token),                                // read a name
+    Assign { name: Token, value: Box<Expr> },       // name = value
+
     // SukiScript specific keywords
     Stock(Token),
     Price(Token),

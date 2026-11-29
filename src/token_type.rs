@@ -60,6 +60,9 @@ pub enum TokenType {
     // statement terminator
     Semicolon,
 
+    // variable declaration
+    Var,
+
     // end of file
     Eof,
 }
@@ -88,6 +91,7 @@ impl TokenType {
             "and"       => Some(Self::And),
             "or"        => Some(Self::Or),
             "return"    => Some(Self::Return),
+            "var"       => Some(Self::Var),
             _           => None,
         }
     }
@@ -149,6 +153,7 @@ impl fmt::Display for TokenType {
             TokenType::String       => "STRING",
             TokenType::Number       => "NUMBER",
             TokenType::Semicolon    => "SEMICOLON",
+            TokenType::Var          => "VAR",
             TokenType::Eof          => "EOF",
         };
         write!(f, "{name}")

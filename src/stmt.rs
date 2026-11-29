@@ -6,16 +6,15 @@ use crate::token::Token;
 #[derive(Debug, Clone)]
 pub enum Stmt {
     // statements and outputs
-    Show(Expr),       // evaluates and prints
-    Expression(Expr), // bare expression
-    Block(Vec<Stmt>), // basically: {...}, run chilren in order
+    Show(Expr),         // evaluates and prints
+    Expression(Expr),   // bare expression
+    Block(Vec<Stmt>),   // { ... } runs children in a new scope
 
-    // loops
+    // control flow
     While {
         condition: Expr,
         body: Vec<Stmt>,
     },
-
     Check {
         condition: Expr,
         then_branch: Vec<Stmt>,
@@ -23,9 +22,6 @@ pub enum Stmt {
     },
 
     // declarations
-    Product {
-        name: Token,
-        price: Expr,
-        Stock: Expr,
-    },
+    Var { name: Token, initializer: Option<Expr> },     // var x; / var x = e;
+    Product { name: Token, price: Expr, stock: Expr },
 }
