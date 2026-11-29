@@ -224,11 +224,12 @@ impl Interpreter {
     // evaluates every expression in order, handing each value to `on_value`.
     // stops at the first runtime error. shared by file mode and the REPL
     pub fn evaluate_all(
+        &self,
         exprs: &[Expr],
         mut on_value: impl FnMut(&Value),
     ) -> Result<(), RuntimeError> {
         for expr in exprs {
-            on_value(&evaluate(expr)?);
+            on_value(&self.evaluate(expr)?);
         }
         Ok(())
     }
