@@ -49,14 +49,14 @@ pub fn literal_value(token: &Token) -> Value {
 
 // type checks are written once and called from every operator.
 // they run on values, after the operands were evaluated
-fn check_unary_num(operator: &Token, value: &Value) -> Result<f64, RuntimeError> {
+pub fn check_unary_num(operator: &Token, value: &Value) -> Result<f64, RuntimeError> {
     match value {
         Value::Number(n) => Ok(*n),
         _ => Err(RuntimeError::new(operator, "Operand must be a number.")),
     }
 }
 
-fn check_binary_num(
+pub fn check_binary_num(
     operator: &Token,
     left: &Value,
     right: &Value,
