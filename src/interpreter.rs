@@ -234,6 +234,24 @@ impl Interpreter {
         Ok(())
     }
 
+    // Statements
+
+    // runs a whole program. in the REPL a bare expression statement prints
+    // its value; in file mode it is evaluated and the value is discarded.
+    // stops at the first runtime error
+    pub fn run(&mut self, stmts: &[Stmt], repl: bool) -> Result<(), RuntimeError> {
+        for stmt in stmts {
+            match stmt {
+                Stmt::Expression(expr) if repl => {
+                    let value = self.evaluate(expr)?;
+                    println!("{value}");
+                }
+                _ => self.execute(stmt)?,
+            }
+        }
+        Ok(())
+    }
+
     // pub fn execute(&mut self, stmt: &Stmt) -> Result<(), RuntimeError> {
     //     todo!()
     // }
