@@ -1,4 +1,6 @@
+// [FILENAME]: parser.rs
 use crate::expr::Expr;
+use crate::stmt::Stmt;
 use crate::token::Token;
 use crate::token_type::TokenType;
 use crate::stmt::Stmt; 
@@ -57,7 +59,11 @@ impl Parser {
                 }
             }
         }
-        if errors.is_empty() { Ok(exprs) } else { Err(errors) }
+        if errors.is_empty() {
+            Ok(exprs)
+        } else {
+            Err(errors)
+        }
     }
 
     // one expression that must end where its line ends
@@ -74,7 +80,7 @@ impl Parser {
         Ok(expr)
     }
 
-    // after an error, discard the rest of the bad line 
+    // after an error, discard the rest of the bad line
     // no infinite loop: the first token of every expression
     // is on fence_line, so at least one token is always consumed
 
@@ -297,7 +303,7 @@ impl Parser {
     // and -> equality
     fn logic_and(&mut self) -> ParseResult<Expr> {
         let mut expr = self.equality()?;
-        
+
         while self.match_any(&[TokenType::And]) {
             let operator = self.previous().clone();
             let right = self.equality()?;
@@ -310,21 +316,24 @@ impl Parser {
         Ok(expr)
     }
 
-
     // equality -> comparison
     fn equality(&mut self) -> ParseResult<Expr> {
         // left comparison
         let mut expr = self.comparison()?;
-        
+
         // checks if it match ( "!=" | "==" )
         while self.match_any(&[TokenType::BangEqual, TokenType::EqualEqual]) {
             let operator = self.previous().clone();
-            
-            // left comparison 
+
+            // left comparison
             let right = self.comparison()?;
 
             // creates BT comparison ( ( "!=" | "==" ) comparison )*
-            expr = Expr::Binary { left: Box::new(expr), operator, right: Box::new(right) };
+            expr = Expr::Binary {
+                left: Box::new(expr),
+                operator,
+                right: Box::new(right),
+            };
         }
 
         Ok(expr)
@@ -334,7 +343,7 @@ impl Parser {
     fn comparison(&mut self) -> ParseResult<Expr> {
         // left term
         let mut expr = self.term()?;
-        
+
         // checks if match any ( ">" | ">=" | "<" | "<=" )
         while self.match_any(&[
             TokenType::Greater,
@@ -343,11 +352,15 @@ impl Parser {
             TokenType::LessEqual,
         ]) {
             let operator = self.previous().clone();
-            // right term 
+            // right term
             let right = self.term()?;
 
             // term ( ( ">" | ">=" | "<" | "<=" ) term )*
-            expr = Expr::Binary { left: Box::new(expr), operator, right: Box::new(right) };
+            expr = Expr::Binary {
+                left: Box::new(expr),
+                operator,
+                right: Box::new(right),
+            };
         }
 
         Ok(expr)
@@ -357,14 +370,18 @@ impl Parser {
     fn term(&mut self) -> ParseResult<Expr> {
         // left factor
         let mut expr = self.factor()?;
-        
+
         // checks if matches any ( "-" | "+" )
         while self.match_any(&[TokenType::Minus, TokenType::Plus]) {
             let operator = self.previous().clone();
             // right factor
             let right = self.factor()?;
             // factor ( ( "-" | "+" ) factor )*
-            expr = Expr::Binary { left: Box::new(expr), operator, right: Box::new(right) };
+            expr = Expr::Binary {
+                left: Box::new(expr),
+                operator,
+                right: Box::new(right),
+            };
         }
 
         Ok(expr)
@@ -380,8 +397,12 @@ impl Parser {
             // right unary
             let right = self.unary()?;
             // unary ( ( "/" | "*" ) unary )*
-            expr = Expr::Binary { left: Box::new(expr), operator, right: Box::new(right) };
-    }
+            expr = Expr::Binary {
+                left: Box::new(expr),
+                operator,
+                right: Box::new(right),
+            };
+        }
 
         Ok(expr)
     }
@@ -394,20 +415,22 @@ impl Parser {
             let right = self.unary()?;
 
             // ( "!" | "-" ) unary
-            return Ok(Expr::Unary { operator, right: Box::new(right) });
+            return Ok(Expr::Unary {
+                operator,
+                right: Box::new(right),
+            });
         }
-        
+
         // ( "!" | "-" ) primary
         self.primary()
     }
 
-// primary -> NUMBER | STRING | "true" | "false" | "nil"
-//      | "stock" IDENTIFIER | "price" IDENTIFIER
-//      | "revenue" | "profit"
-//      | "(" expression ")"
+    // primary -> NUMBER | STRING | "true" | "false" | "nil"
+    //      | "stock" IDENTIFIER | "price" IDENTIFIER
+    //      | "revenue" | "profit"
+    //      | "(" expression ")"
     fn primary(&mut self) -> ParseResult<Expr> {
-
-        // NUMBER | STRING | "true" | "false" | "nil" 
+        // NUMBER | STRING | "true" | "false" | "nil"
         if self.match_any(&[
             TokenType::Number,
             TokenType::String,
@@ -439,7 +462,7 @@ impl Parser {
                 .consume(TokenType::Identifier, "Expect product name after 'price'.")?
                 .clone();
             return Ok(Expr::Price(name));
-        } 
+        }
 
         // "revenue" | "profit"
         if self.match_any(&[TokenType::Revenue]) {
@@ -460,8 +483,20 @@ impl Parser {
         Err(self.error(self.peek(), "Expect expression."))
     }
 
+    // for "while" expression block
+    fn while_statement(&mut self) -> Result<Stmt, ParseError> {
+        let condition = self.expression()?;
 
-    
+        // expect '{', from lab4
+        if !self.check(TokenType::LeftBrace) {
+            return Err(self.error(self.peek(), "Expect '{' before while loop body."));
+        }
+
+        let body = self.block()?;
+        //// ^^^^^^^^^^^^^^^^^^^^ usable once lab4 is finsihed
+        Ok(Stmt::While { condition, body })
+    }
+
     // Helper Functions
     fn match_any(&mut self, types: &[TokenType]) -> bool {
         for t in types {
@@ -512,7 +547,7 @@ impl Parser {
     fn previous(&self) -> &Token {
         &self.tokens[self.current - 1]
     }
-    
+
     fn error(&self, token: &Token, message: &str) -> ParseError {
         let formatted = if self.statement_mode {
             // statement mode: report where the bad token actually is
