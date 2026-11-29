@@ -210,6 +210,15 @@ impl Interpreter {
         }
     }
 
+    // looks up a product by name, or reports it as unknown
+    fn product(&self, name: &Token) -> Result<&Product, RuntimeError> {
+        self.store
+            .get(name.lexeme())
+            .ok_or_else(|| {
+                RuntimeError::new(name, &format!("Unknown product '{}'.", 
+                name.lexeme()))
+            })
+    }
     
 
     // evaluates every expression in order, handing each value to `on_value`.
