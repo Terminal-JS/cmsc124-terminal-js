@@ -23,6 +23,10 @@ pub fn print(expr: &Expr) -> String {
 		Expr::Binary { left, operator, right } | Expr::Logical { left, operator, right } => {
 			format!("({} {} {})", operator.lexeme(), print(left), print(right))
 		}
+
+		// variable and assignment expressions
+		Expr::Variable(name) => name.lexeme().to_string(),
+		Expr::Assign {name, value} => format!("(= {} {})", name.lexeme(), print(value)),
 		
 		Expr::Stock(name) => format!("(stock {})", name.lexeme()),
 		Expr::Price(name) => format!("(price {})", name.lexeme()),

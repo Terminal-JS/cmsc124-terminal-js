@@ -16,8 +16,6 @@ pub struct Parser {
     // whether the parser is running in REPL mode or not
     repl: bool,
 
-    block_depth: usize, // tracks the depth of nested blocks
-
     errors: Vec<ParseError>, // collects errors encountered during parsing
 }
 
@@ -39,7 +37,6 @@ impl Parser {
             fence_line: 0,
             statement_mode: false,
             repl: false,
-            block_depth: 0,
             errors: Vec::new(),
         }
     }
@@ -95,7 +92,6 @@ impl Parser {
     pub fn parse_program(&mut self, repl: bool) -> ParseResult<Vec<Stmt>, Vec<ParseError>> {
         self.statement_mode = true;
         self.repl = repl;
-        self.block_depth = 0;
         self.errors.clear();
 
         let mut stmts = Vec::new();
