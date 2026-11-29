@@ -96,6 +96,7 @@ impl Interpreter {
                 self.apply_binary(operator, left, right)
             }
 
+            fn apply_binary(&self, operator: &Token, left: Value, right: Value) -> EvalResult {
 
                 match operator.token_type() {
                     // + adds two numbers or joins two strings, nothing else
