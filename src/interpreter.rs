@@ -312,6 +312,36 @@ impl Interpreter {
         result
     }
 
+    // product NAME price EXPR stock EXPR;
+    // both expressions are evaluated before anything is stored, so a failed
+    // declaration leaves the store untouched
+    fn exec_product(&mut self, name: &Token, price: &Expr, stock: &Expr) -> Result<(), RuntimeError> {
+        let price = self.evaluate(price)?;
+        let stock = self.evaluate(stock)?;
+
+        let price = match price {
+            Value::Number(n) if n >= 0.0 => n,
+            Value::Number(_) => return Err(RuntimeError::new(name, "Price cannot be negative.")),
+            _ => return Err(RuntimeError::new(name, "Price must be a number.")),
+        };
+        let stock = match stock {
+            Value::Number(n) if n >= 0.0 => n,
+            Value::Number(_) => return Err(RuntimeError::new(name, "Stock cannot be negative.")),
+            _ => return Err(RuntimeError::new(name, "Stock must be a number.")),
+        };
+
+        if self.store.contains(name.lexeme()) {
+            return Err(RuntimeError::new(
+                name,
+                &format!("Product '{}' already exists.", name.lexeme()),
+            ));
+        }
+
+        self.store.define(name.lexeme(), Product { price, stock });
+        Ok(())
+    }
+}
+
     // pub fn execute(&mut self, stmt: &Stmt) -> Result<(), RuntimeError> {
     //     todo!()
     // }
