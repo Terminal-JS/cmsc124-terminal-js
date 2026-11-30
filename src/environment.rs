@@ -9,6 +9,7 @@ use crate::value::Value;
 // type alias for a reference-counted, mutable Environment
 pub type EnvRef = Rc<RefCell<Environment>>;
 
+#[derive(Debug)]
 pub struct Environment {
     values: HashMap<String, Value>,
     enclosing: Option<EnvRef>,
