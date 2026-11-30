@@ -15,6 +15,7 @@ const EXIT_DATA: i32 = 65; // file I/O failure, scanner/parse error
 const EXIT_RUNTIME: i32 = 70; // started, then failed partway
 const INPUT_INDICATOR: &str = "> ";
 
+pub mod constants;
 pub mod evaluator;
 pub mod expr;
 pub mod parser;
