@@ -52,6 +52,9 @@ pub enum TokenType {
     Or,
     Return,
 
+    // function
+    Fun,
+
     // literals
     Identifier, // product/customer names
     String,
@@ -70,6 +73,7 @@ pub enum TokenType {
 impl TokenType {
     pub fn from_keyword(text: &str) -> Option<Self> {
         match text {
+            "fun"       => Some(Self::Fun),
             "product"   => Some(Self::Product),
             "price"     => Some(Self::Price),
             "stock"     => Some(Self::Stock),
@@ -148,6 +152,7 @@ impl fmt::Display for TokenType {
             TokenType::While        => "WHILE",
             TokenType::And          => "AND",
             TokenType::Or           => "OR",
+            TokenType::Fun          => "FUN",
             TokenType::Return       => "RETURN",
             TokenType::Identifier   => "IDENTIFIER",
             TokenType::String       => "STRING",

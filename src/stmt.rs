@@ -24,4 +24,15 @@ pub enum Stmt {
     // declarations
     Var { name: Token, initializer: Option<Expr> },     // var x; / var x = e;
     Product { name: Token, price: Expr, stock: Expr },
+
+    Fun {
+        name: Token,
+        params: Vec<Token>,
+        body: Vec<Stmt>,
+    },
+
+    Return {
+        keyword: Token,
+        value: Option<Expr>,
+    }
 }
