@@ -4,6 +4,7 @@
 //             running money totals.
 
 use std::mem;
+use std::rc::Rc;
 
 use crate::environment::{EnvRef, Environment};
 use crate::evaluator::{
@@ -14,7 +15,8 @@ use crate::stmt::Stmt;
 use crate::store::{Product, Store};
 use crate::token::Token;
 use crate::token_type::TokenType;
-use crate::value::Value;
+use crate::constants::MAX_CALL_DEPTH;
+use crate::value::{Function, Value};
 
 pub struct Interpreter {
     // the scope statements currently run in. a block swaps this for a child
@@ -26,6 +28,12 @@ pub struct Interpreter {
     revenue: f64,
     costs: f64,
     expenses: f64,
+    call_depth: usize,
+}
+
+pub enum ExecFlow {
+    Normal,
+    Return(Value),
 }
 
 impl Default for Interpreter {
@@ -38,20 +46,39 @@ impl Interpreter {
 
     pub fn new() -> Self {
         Interpreter {
-            env: Environment::new_ref(),
-            store: Store::new(),
-            revenue: 0.0,
-            costs: 0.0,
-            expenses: 0.0,
+            env:        Environment::new_ref(),
+            store:      Store::new(),
+            revenue:    0.0,
+            costs:      0.0,
+            expenses:   0.0,
+            call_depth: 0,
         }
     }
     
+
+    fn check_call_depth(&mut self, paren: &Token) -> Result<(), RuntimeError> {
+        if self.call_depth >= MAX_CALL_DEPTH {
+            return Err(RuntimeError::new(paren, "Max call depth exceeded."));
+        }
+        self.call_depth += 1;
+        Ok(())
+    }
+
+
+    fn check_arity(paren: &Token, expected: usize, actual: usize) -> Result<(), RuntimeError> {
+        if expected != actual {
+            return Err(RuntimeError::new(
+                paren,
+                &format!("Expected {expected} arguments but got {actual}."),
+            ));
+        }
+        Ok(())
+    }
     
     // Expressions
-
     // evaluates one expression tree and returns its value,
     // or a RuntimeError if the tree can't be evaluated
-    pub fn evaluate(&self, expr: &Expr) -> EvalResult {
+    pub fn evaluate(&mut self, expr: &Expr) -> EvalResult {
         // ask which kind of node we were given, and handle that kind
         match expr {
             // literals, grouping, unary
@@ -144,6 +171,36 @@ impl Interpreter {
             Expr::Profit(_) => {
                 Ok(Value::Number(self.revenue - self.costs - self.expenses))
             }
+
+            Expr::Call { callee, paren, arguments } => {
+                let callee_val = self.evaluate(callee)?;
+                let mut args = Vec::with_capacity(arguments.len());
+                for arg in arguments {
+                    args.push(self.evaluate(arg)?);
+                }
+
+                match callee_val {
+                    Value::Function(func) => {
+                        Self::check_arity(paren, func.params.len(), args.len())?;
+                        self.check_call_depth(paren)?;
+
+                        let scope = Environment::child_of(&func.closure);
+                        for (param, arg_val) in func.params.iter().zip(args) {
+                            scope.borrow_mut().define(param.lexeme(), arg_val);
+                        }
+
+                        let flow_res = self.execute_block(&func.body, scope);
+                        self.call_depth -= 1;
+
+                        match flow_res? {
+                            ExecFlow::Return(val) => Ok(val),
+                            ExecFlow::Normal => Ok(Value::Nil),
+                        }
+                    }
+
+                    _ => Err(RuntimeError::new(paren, "Can only call functions.")),
+                }
+            }
         }
     }
             
@@ -224,7 +281,7 @@ impl Interpreter {
     // evaluates every expression in order, handing each value to `on_value`.
     // stops at the first runtime error. shared by file mode and the REPL
     pub fn evaluate_all(
-        &self,
+        &mut self,
         exprs: &[Expr],
         mut on_value: impl FnMut(&Value),
     ) -> Result<(), RuntimeError> {
@@ -246,30 +303,62 @@ impl Interpreter {
                     let value = self.evaluate(expr)?;
                     println!("{value}");
                 }
-                _ => self.execute(stmt)?,
+                _ => { self.execute(stmt)?; }
             }
         }
         Ok(())
     }
 
-    pub fn execute(&mut self, stmt: &Stmt) -> Result<(), RuntimeError> {
+    pub fn execute(&mut self, stmt: &Stmt) -> Result<ExecFlow, RuntimeError> {
         match stmt {
             Stmt::Show(expr) => {
                 let value = self.evaluate(expr)?;
                 println!("{value}");
-                Ok(())
+                Ok(ExecFlow::Normal)
             }
 
             // value is computed for its side effects (assignment) and dropped
             Stmt::Expression(expr) => {
                 self.evaluate(expr)?;
-                Ok(())
+                Ok(ExecFlow::Normal)
             }
 
             // a block gets a fresh scope enclosed by the current one
             Stmt::Block(stmts) => {
                 let scope = Environment::child_of(&self.env);
                 self.execute_block(stmts, scope)
+            }
+
+            //
+            Stmt::While { condition, body } => {
+                while self.evaluate(condition)?.is_truthy() {   // evaluates `condition` fresh on every iteration
+                    // create new child environment
+                    let scope = Environment::child_of(&self.env);
+                    match self.execute_block(body, scope)? {
+                        ExecFlow::Return(val) => return Ok(ExecFlow::Return(val)),
+                        ExecFlow::Normal => {}
+                    }
+                }
+                Ok(ExecFlow::Normal)
+            }
+
+            Stmt::Check {
+                condition,
+                then_branch,
+                else_branch,
+            } => {
+                if self.evaluate(condition)?.is_truthy() {
+                    // create a child scope of `&self.env`
+                    let scope = Environment::child_of(&self.env);
+                    self.execute_block(then_branch, scope)
+                } else if let Some(else_stmts) = else_branch {
+                    // when `condition` is `falsey`
+                    let scope = Environment::child_of(&self.env);
+                    self.execute_block(else_stmts, scope)
+                } else {
+                    // if `condition` is falsey and `else_branch` is `None`
+                    Ok(ExecFlow::Normal)
+                }
             }
 
             // `var x;` is nil. define always binds in the CURRENT scope and
@@ -281,7 +370,7 @@ impl Interpreter {
                     None => Value::Nil,
                 };
                 if self.env.borrow_mut().define(name.lexeme(), value) {
-                    Ok(())
+                    Ok(ExecFlow::Normal)
                 } else {
                     Err(RuntimeError::new(
                         name,
@@ -290,21 +379,61 @@ impl Interpreter {
                 }
             }
 
-            Stmt::Product { name, price, stock } => self.exec_product(name, price, stock),
+            Stmt::Fun { name, params, body} => {
+                let func = Rc::new(Function {
+                    name: name.lexeme().to_string(),
+                    params: params.clone(),
+                    body: body.clone(),
+                    closure: self.env.clone(),
+                });
+
+                if self.env.borrow_mut().define(name.lexeme(), Value::Function(func)) {
+                    Ok(ExecFlow::Normal)
+                } else {
+                    Err(RuntimeError::new(
+                        name,
+                        &format!("Variable '{}' already declared in this scope.", name.lexeme()),
+                    ))
+                }
+            }
+
+            Stmt::Return { keyword, value  } => {
+                if self.call_depth == 0 {
+                    return Err(RuntimeError::new(keyword, "Cannot return from top-level code"));   
+                }
+
+                let val = match value {
+                    Some(expr) => self.evaluate(expr)?,
+                    None => Value::Nil,
+                };
+                Ok(ExecFlow::Return(val))
+            }
+
+            Stmt::Product { name, price, stock } => {
+                self.exec_product(name, price, stock)?;
+                Ok(ExecFlow::Normal)
+            }
         }
     }
 
     // runs `stmts` inside `scope`, then puts the previous scope back no
     // matter how we leave. without the restore, a runtime error in a block
     // would leave the REPL running inside a scope that has already ended
-    pub fn execute_block(&mut self, stmts: &[Stmt], scope: EnvRef) -> Result<(), RuntimeError> {
+    pub fn execute_block(&mut self, stmts: &[Stmt], scope: EnvRef) -> Result<ExecFlow, RuntimeError> {
         let previous = mem::replace(&mut self.env, scope);
 
-        let mut result = Ok(());
+        let mut result = Ok(ExecFlow::Normal);
         for stmt in stmts {
-            if let Err(err) = self.execute(stmt) {
-                result = Err(err);
-                break;
+            match self.execute(stmt) {
+                Err(err) => {
+                    result = Err(err);
+                    break;
+                }
+                Ok(flow @ ExecFlow::Return(_)) => {
+                    result = Ok(flow);
+                    break;
+                }
+                Ok(ExecFlow::Normal) => {}
             }
         }
 
