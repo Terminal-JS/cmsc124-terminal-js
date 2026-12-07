@@ -195,7 +195,7 @@ impl Parser {
         }
 
         self.consume(TokenType::RightParen, "Expect ')' after parameters.")?;
-        self.consume(TokenType::LeftParen, "Expect '{' after parameters.")?;
+        self.consume(TokenType::LeftBrace, "Expect '{' after parameters.")?;
         let body = self.block()?;
 
         Ok(Stmt::Fun {
@@ -203,8 +203,12 @@ impl Parser {
         })
     }
 
-    // statement -> showStmt | whileStmt | checkStmt | block | exprStmt
+    // statement -> returnStmt | showStmt | whileStmt | checkStmt | block | exprStmt
     fn statement(&mut self) -> ParseResult<Stmt> {
+        if self.match_any(&[TokenType::Return]) {
+            return self.return_statement();
+        }
+        
         if self.match_any(&[TokenType::Show]) {
             return self.show_stmt();
         }
@@ -222,6 +226,19 @@ impl Parser {
         }
 
         self.expression_stmt()
+    }
+
+    // returnStmt -> "return" expression? ";"
+    fn return_statement(&mut self) -> ParseResult<Stmt> {
+        let keyword = self.previous().clone();
+        let value = if !self.check(TokenType::Semicolon) && !self.is_at_end() {
+            Some(self.expression()?)
+        } else {
+            None
+        };
+
+        self.expect_semicolon("Expect ';' after return value.")?;
+        Ok(Stmt::Return { keyword, value })
     }
 
     // showStmt -> "show" expression ";"
