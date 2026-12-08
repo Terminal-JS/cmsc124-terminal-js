@@ -1,0 +1,3 @@
+show "before"; // expect: before
+show missing; // expect runtime error: Undefined variable 'missing'.
+show "after";

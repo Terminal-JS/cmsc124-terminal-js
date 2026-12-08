@@ -1,0 +1,4 @@
+// checks: a product's price and stock can be read back
+product Soda price 10 stock 5;
+show price Soda; // expect: 10
+show stock Soda; // expect: 5

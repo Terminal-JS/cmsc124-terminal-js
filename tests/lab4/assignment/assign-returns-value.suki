@@ -1,0 +1,4 @@
+// checks: an assignment inside a larger expression yields the assigned value
+var a = 1;
+show (a = 2) + 1; // expect: 3
+show a; // expect: 2

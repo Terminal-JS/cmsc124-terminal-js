@@ -1,0 +1,11 @@
+// checks: lookup walks outward through three levels
+var a = "a";
+{
+  var b = "b";
+  {
+    var c = "c";
+    show a + b + c; // expect: abc
+  }
+  show a + b; // expect: ab
+}
+show a; // expect: a

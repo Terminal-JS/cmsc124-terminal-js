@@ -1,0 +1,5 @@
+// checks: declarations produce no output
+var x = 1;
+var y;
+product Soda price 10 stock 5;
+// expect nothing

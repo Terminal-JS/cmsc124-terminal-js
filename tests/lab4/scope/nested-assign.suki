@@ -1,0 +1,12 @@
+// checks: assignment reaches two scopes up and the change survives both
+// blocks (the last line fails if assign wrongly creates a local)
+var a = 1;
+{
+  var b = 2;
+  {
+    a = a + b;
+    show a; // expect: 3
+  }
+  show b; // expect: 2
+}
+show a; // expect: 3
