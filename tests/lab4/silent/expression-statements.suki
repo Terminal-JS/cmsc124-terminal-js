@@ -1,0 +1,6 @@
+// checks: in file mode a bare expression is evaluated and its value is dropped
+var a = 1;
+a = 2;
+3 + 4;
+"text";
+// expect nothing
