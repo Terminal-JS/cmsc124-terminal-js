@@ -1,0 +1,6 @@
+// checks: assignment is an expression and is right associative
+var a = 1;
+var b = 2;
+show a = b = 5; // expect: 5
+show a; // expect: 5
+show b; // expect: 5
