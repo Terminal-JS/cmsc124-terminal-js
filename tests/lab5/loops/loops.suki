@@ -1,0 +1,11 @@
+var i = 0;
+while i < 3 {
+    show i; // expect: 0
+    // expect: 1
+    // expect: 2
+    i = i + 1;
+}
+
+var j = 5;
+while j < 3 { show "neevr"; }
+show "done"; // expect: done
