@@ -1,0 +1,5 @@
+// checks: a product is store state, not block scoped, so it outlives the block
+{
+  product Candy price 2 stock 50;
+}
+show price Candy; // expect: 2
