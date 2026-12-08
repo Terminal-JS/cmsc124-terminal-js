@@ -184,7 +184,7 @@ impl Interpreter {
                 let arity = match &callee_val {
                     Value::Function(func) => func.params.len(),
                     Value::Native(native) => native.arity,
-                    _ => return Err(RuntimeError::new(paren, "Can only call functions")),
+                    _ => return Err(RuntimeError::new(paren, "Can only call functions.")),
                 };
 
                 Self::check_arity(paren, arity, args.len())?;
