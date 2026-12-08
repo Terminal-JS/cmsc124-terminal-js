@@ -181,7 +181,7 @@ fn run_eval_file(path: &str) {
     };
 
     // values print as we go; the first runtime error stops the run
-    let interpreter = Interpreter::new();
+    let mut interpreter = Interpreter::new();
     if let Err(err) = interpreter.evaluate_all(&exprs, |value| println!("{value}")) {
         eprintln!("{err}");
         std::process::exit(EXIT_RUNTIME);
@@ -192,7 +192,7 @@ fn run_eval_file(path: &str) {
 // runtime error is printed and session continues
 // file mode exits 70
 fn run_eval_prompt() {
-    let interpreter = Interpreter::new();
+    let mut interpreter = Interpreter::new();
     run_repl(|line, n| {
         if let Some(exprs) = parse_exprs(line, n) {
             if let Err(err) = interpreter.evaluate_all(&exprs, |value| println!("{value}")) {
