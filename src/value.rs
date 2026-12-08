@@ -6,6 +6,7 @@ use std::rc::Rc;
 
 use crate::environment::EnvRef;
 use crate::stmt::Stmt;
+use crate::store::Store;
 use crate::token::Token;
 
 
@@ -17,6 +18,14 @@ pub struct Function {
     pub closure: EnvRef,
 }
 
+pub type NativeFnPtr = fn(&mut Store, &[Value]) -> Result<Value, String>;
+
+#[derive(Debug, Clone)]
+pub struct NativeFn {
+    pub name: String,
+    pub arity: usize,
+    pub func: NativeFnPtr,
+}
 
 // a tagged union: one type that can hold any value our language has.
 // matching on the tag is how we ask a value what it currently is,
@@ -28,6 +37,7 @@ pub enum Value {
     Bool(bool),
     Nil,
     Function(Rc<Function>),
+    Native(Rc<NativeFn>),
 }
 
 impl Value {
@@ -57,6 +67,7 @@ impl fmt::Display for Value {
             Value::Bool(b) => write!(f, "{}", b),
             Value::Nil => write!(f, "nil"),
             Value::Function(func) => write!(f, "<fn {}>", func.name),
+            Value::Native(native) => write!(f, "<native fn {}>", native.name),
         }
     }
 }
@@ -69,6 +80,7 @@ impl PartialEq for Value {
             (Value::Bool(a), Value::Bool(b))    => a == b,
             (Value::Nil, Value::Nil) => true,
             (Value::Function(a), Value::Function(b)) => Rc::ptr_eq(a, b),
+            (Value::Native(a), Value::Native(b)) => Rc::ptr_eq(a, b),
             _ => false,
         }
     }

@@ -28,6 +28,7 @@ pub mod value;
 pub mod environment;
 pub mod store;
 pub mod interpreter;
+pub mod natives;
 
 fn main() {
     let args: Vec<String> = env::args().collect();
