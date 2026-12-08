@@ -1,0 +1,8 @@
+// checks: an inner var hides the outer one without destroying it,
+// and the outer one comes back when the block ends
+var x = "outer";
+{
+  var x = "inner";
+  show x; // expect: inner
+}
+show x; // expect: outer
