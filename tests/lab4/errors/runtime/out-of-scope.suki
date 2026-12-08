@@ -1,0 +1,2 @@
+{ var inner = 1; }
+show inner; // expect runtime error: Undefined variable 'inner'.

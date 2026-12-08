@@ -1,0 +1,7 @@
+// checks: variables take part in expressions like any value
+var price_each = 12;
+var qty = 3;
+var total = price_each * qty;
+show total; // expect: 36
+show total > 30; // expect: true
+show total - 6 == 30; // expect: true

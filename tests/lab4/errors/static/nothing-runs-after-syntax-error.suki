@@ -1,0 +1,2 @@
+show "should not print";
+show 1 // expect error: Expect ';' after value.

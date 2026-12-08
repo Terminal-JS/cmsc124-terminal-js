@@ -1,0 +1,3 @@
+// checks: a var without an initializer holds nil
+var x;
+show x; // expect: nil
