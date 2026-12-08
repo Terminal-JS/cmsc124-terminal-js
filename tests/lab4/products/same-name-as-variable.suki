@@ -1,0 +1,5 @@
+// checks: products and variables are separate namespaces
+var Soda = "variable";
+product Soda price 10 stock 5;
+show Soda; // expect: variable
+show price Soda; // expect: 10
