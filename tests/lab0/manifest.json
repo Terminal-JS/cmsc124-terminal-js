@@ -1,5 +1,5 @@
 {
-    "ext":              ".rs",
+    "ext":              ".suki",
     "mode":             "sidecar",
     "run_entrypoint":   "./run"
 }
