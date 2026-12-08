@@ -3,7 +3,6 @@ use crate::expr::Expr;
 use crate::stmt::Stmt;
 use crate::token::Token;
 use crate::token_type::TokenType;
-use crate::stmt::Stmt; 
 
 pub struct Parser {
     tokens: Vec<Token>,
@@ -127,11 +126,16 @@ impl Parser {
         }
     }
 
-    // declaration -> varDecl | productDecl | statement
+    // declaration -> funDecl | varDecl | productDecl | statement
     fn declaration(&mut self) -> ParseResult<Stmt> {
         if self.match_any(&[TokenType::Var]) {
             return self.var_declaration();
         }
+
+        if self.match_any(&[TokenType::Fun]) {
+            return self.fun_declaration();
+        }
+
         if self.match_any(&[TokenType::Product]) {
             return self.product_declaration();
         }
@@ -168,15 +172,73 @@ impl Parser {
         Ok(Stmt::Product { name, price, stock })
     }
 
-    // statement -> showStmt | block | exprStmt
+    // funDecl -> "fun" IDENTIFIER "(" parameters? ")" block
+    fn fun_declaration(&mut self) -> ParseResult<Stmt> {
+        let name = self
+            .consume(TokenType::Identifier, "Expect function name after 'fun'.")?
+            .clone();
+
+        self.consume(TokenType::LeftParen, "Expect '(' after function name.")?;
+
+        let mut params = Vec::new();
+        if !self.check(TokenType::RightParen) {
+            loop {
+                let param = self
+                    .consume(TokenType::Identifier, "Expect parameter name.")?
+                    .clone();
+                params.push(param);
+
+                if !self.match_any(&[TokenType::Comma]) {
+                    break;
+                }
+            }
+        }
+
+        self.consume(TokenType::RightParen, "Expect ')' after parameters.")?;
+        self.consume(TokenType::LeftBrace, "Expect '{' after parameters.")?;
+        let body = self.block()?;
+
+        Ok(Stmt::Fun {
+            name, params, body
+        })
+    }
+
+    // statement -> returnStmt | showStmt | whileStmt | checkStmt | block | exprStmt
     fn statement(&mut self) -> ParseResult<Stmt> {
+        if self.match_any(&[TokenType::Return]) {
+            return self.return_statement();
+        }
+        
         if self.match_any(&[TokenType::Show]) {
             return self.show_stmt();
         }
+
+        if self.match_any(&[TokenType::While]) {
+            return self.while_statement();
+        }
+
+        if self.match_any(&[TokenType::Check]) {
+            return self.check_statement();
+        }
+
         if self.match_any(&[TokenType::LeftBrace]) {
             return Ok(Stmt::Block(self.block()?));
         }
+
         self.expression_stmt()
+    }
+
+    // returnStmt -> "return" expression? ";"
+    fn return_statement(&mut self) -> ParseResult<Stmt> {
+        let keyword = self.previous().clone();
+        let value = if !self.check(TokenType::Semicolon) && !self.is_at_end() {
+            Some(self.expression()?)
+        } else {
+            None
+        };
+
+        self.expect_semicolon("Expect ';' after return value.")?;
+        Ok(Stmt::Return { keyword, value })
     }
 
     // showStmt -> "show" expression ";"
@@ -421,8 +483,49 @@ impl Parser {
             });
         }
 
-        // ( "!" | "-" ) primary
-        self.primary()
+        self.call()
+    }
+
+    // parse comma-separated arguments expressions up to ')' and captures ')'
+    fn finish_call(&mut self, callee: Expr) -> ParseResult<Expr> {
+        let mut arguments = Vec::new();
+
+        // parse over inside the block
+        // skip if already ')'
+        if !self.check(TokenType::RightParen) {
+            loop {
+                // parse expression
+                arguments.push(self.expression()?);
+                
+                // if no comma to separate args, stop
+                if !self.match_any(&[TokenType::Comma]) {
+                    break;
+                }
+            }
+        }
+
+        // consume ')'
+        let paren = self
+            .consume(TokenType::RightParen, "Expect ')' after arguments.")?
+            .clone();
+
+        Ok(Expr::Call {
+            callee: Box::new(callee),
+            paren,
+            arguments,
+        })
+    }
+
+    // call -> primary
+    fn call(&mut self) -> ParseResult<Expr> {
+        // parse the base callee first (identifier, grouping, or another call)
+        let mut expr = self.primary()?;
+
+        // loop handles zero, one, or chained calls
+        while self.match_any(&[TokenType::LeftParen]) {
+            expr = self.finish_call(expr)?;
+        }
+        Ok(expr)
     }
 
     // primary -> NUMBER | STRING | "true" | "false" | "nil"
@@ -442,7 +545,7 @@ impl Parser {
             // whatever we matched straight into the node.
             return Ok(Expr::Literal(self.previous().clone()));
         }
-        
+
         // a variable read
         if self.match_any(&[TokenType::Identifier]) {
             return Ok(Expr::Variable(self.previous().clone()));
@@ -487,14 +590,30 @@ impl Parser {
     fn while_statement(&mut self) -> Result<Stmt, ParseError> {
         let condition = self.expression()?;
 
-        // expect '{', from lab4
-        if !self.check(TokenType::LeftBrace) {
-            return Err(self.error(self.peek(), "Expect '{' before while loop body."));
-        }
-
+        self.consume(TokenType::LeftBrace, "Expect '{' before while loop body.")?;
         let body = self.block()?;
-        //// ^^^^^^^^^^^^^^^^^^^^ usable once lab4 is finsihed
+
         Ok(Stmt::While { condition, body })
+    }
+
+    fn check_statement(&mut self) -> ParseResult<Stmt> {
+        let condition = self.expression()?;
+        
+        self.consume(TokenType::LeftBrace, "Expect '{' before check body.")?;
+        let then_branch = self.block()?;
+        
+        let else_branch = if self.match_any(&[TokenType::Else]) {
+            self.consume(TokenType::LeftBrace, "Expect '{' before else body.")?;
+            Some(self.block()?)
+        } else {
+            None
+        };
+
+        Ok(Stmt::Check {
+            condition,
+            then_branch,
+            else_branch,
+        })
     }
 
     // Helper Functions

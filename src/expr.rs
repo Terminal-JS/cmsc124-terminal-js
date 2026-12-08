@@ -26,6 +26,12 @@ pub enum Expr {
     Variable(Token),                                // read a name
     Assign { name: Token, value: Box<Expr> },       // name = value
 
+    Call {
+        callee: Box<Expr>,
+        paren: Token,
+        arguments: Vec<Expr>,
+    },
+
     // SukiScript specific keywords
     Stock(Token),
     Price(Token),
