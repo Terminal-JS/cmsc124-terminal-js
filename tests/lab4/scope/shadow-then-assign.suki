@@ -1,0 +1,8 @@
+// checks: assigning to a shadowing name changes the inner one only
+var a = "outer";
+{
+  var a = "inner";
+  a = "changed";
+  show a; // expect: changed
+}
+show a; // expect: outer
