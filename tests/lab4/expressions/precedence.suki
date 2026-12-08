@@ -1,0 +1,4 @@
+// checks: * and / bind tighter than + and -
+show 2 + 3 * 4; // expect: 14
+show 2 * 3 + 4; // expect: 10
+show 10 - 4 / 2; // expect: 8
