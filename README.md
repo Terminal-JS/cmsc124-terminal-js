@@ -35,14 +35,15 @@ The name uses suki, a familiar Filipino word for a regular customer, while the l
 | Code | Meaning |
 |---|---|
 | `0` | Clean run |
-| `65` | Input rejected before execution started (lexical error, syntax error, unreadable file, bad usage) |
+| `64` | Bad command-line usage |
+| `65` | Input rejected before execution started (lexical error, syntax error, unreadable file) |
 | `70` | Program started and then hit a runtime error |
 
 ## File extension
 
 `.suki`
 
-This matches the `ext` field in the Lab test manifests used by the harness, including `tests/lab3/manifest.json`.
+This matches the `ext` field in the Lab test manifests used by the harness. 
 
 ## Lexical structure
 
@@ -50,6 +51,7 @@ This matches the `ext` field in the Lab test manifests used by the harness, incl
 
 | Keyword | Purpose |
 |---|---|
+| `var` | Declares a variable in the current scope |
 | `product` | Declares an item sold by the store |
 | `price` | Introduces a product's selling price |
 | `stock` | Refers to a product's available quantity |
@@ -72,10 +74,11 @@ This matches the `ext` field in the Lab test manifests used by the harness, incl
 | `or` | Logical OR operator |
 | `return` | Exits a function block with an optional return value |
 
-
 ### Operators
+
 | Operator | Category | Operands | Associativity | Precedence |
 |---|---|---|---|---|
+| `=` | assignment | binary (name, value) | right | -1 (lowest) |
 | or | logical | binary | left | 0 |
 | and | logical | binary | left | 1 |
 | `<` | comparison | binary | left | 2 |
@@ -104,7 +107,7 @@ This matches the `ext` field in the Lab test manifests used by the harness, incl
 
 - Start characters: letters and `_`
 - Continue characters: letters, digits, and `_`
-- Case-sensitive: yes
+- Case-sensitive: yes (`a` and `A` are different names)
 - Keywords are reserved and cannot be used as identifiers
 
 ### Comments
@@ -116,9 +119,11 @@ This matches the `ext` field in the Lab test manifests used by the harness, incl
 ## Whitespace and termination
 
 - Whitespace is ignored outside of strings.
-- Expressions are evaluated one at a time in file mode.
-- Parentheses are the grouping delimiters.
-- The parser stops at the end of the current expression line.
+- Every declaration and statement ends with `;`.
+- In the REPL, the final `;` of a line may be left off.
+- Braces `{ }` group statements into a block. Parentheses group expressions.
+- File mode parses the whole file before running anything.
+- `--parse` and `--eval` keep their earlier rule: one expression per line.
 
 ## Token output format
 
@@ -137,45 +142,38 @@ The fields are:
 ## Grammar
 
 ```
-program       -> declaration* EOF
-declaration   -> funDecl | varDecl | productDecl | statement
-varDecl       -> "var" IDENTIFIER ( "=" expression )? ";"
-funDecl       -> "fun" IDENTIFIER "(" parameters? ")" block
-parameters    -> IDENTIFIER ( "," IDENTIFIER )*
-productDecl   -> "product" IDENTIFIER "price" expression "stock" expression ";"
+program     -> declaration* EOF
 
-statement     -> returnStmt | showStmt | whileStmt | checkStmt | block | exprStmt
-returnStmt    -> "return" expression? ";"
-showStmt      -> "show" expression ";"
-whileStmt     -> "while" expression block
-checkStmt     -> "check" expression block ( "else" block )?
-block         -> "{" declaration* "}"
-exprStmt      -> expression ";"
+declaration -> varDecl | productDecl | statement
+varDecl     -> "var" IDENTIFIER ( "=" expression )? ";"
+productDecl -> "product" IDENTIFIER "price" expression "stock" expression ";"
 
-expression    -> assignment
-assignment    -> IDENTIFIER "=" assignment | logic_or
-logic_or      -> logic_and ( "or" logic_and )*
-logic_and     -> equality ( "and" equality )*
-equality      -> comparison ( ( "!=" | "==" ) comparison )*
-comparison    -> term ( ( ">" | ">=" | "<" | "<=" ) term )*
-term          -> factor ( ( "-" | "+" ) factor )*
-factor        -> unary ( ( "/" | "*" ) unary )*
-unary         -> ( "!" | "-" ) unary | call
-call          -> primary ( "(" arguments? ")" )*
-arguments     -> expression ( "," expression )*
-primary       -> NUMBER | STRING | "true" | "false" | "nil"
-               | IDENTIFIER
-               | "stock" IDENTIFIER | "price" IDENTIFIER
-               | "revenue" | "profit"
-               | "(" expression ")"
+statement   -> showStmt | block | exprStmt
+showStmt    -> "show" expression ";"
+exprStmt    -> expression ";"
+block       -> "{" declaration* "}"
+
+expression  -> assignment
+assignment  -> IDENTIFIER "=" assignment | logic_or
+logic_or    -> logic_and ( "or" logic_and )*
+logic_and   -> equality ( "and" equality )*
+equality    -> comparison ( ( "!=" | "==" ) comparison )*
+comparison  -> term ( ( ">" | ">=" | "<" | "<=" ) term )*
+term        -> factor ( ( "-" | "+" ) factor )*
+factor      -> unary ( ( "/" | "*" ) unary )*
+unary       -> ( "!" | "-" ) unary | primary
+primary     -> NUMBER | STRING | "true" | "false" | "nil" | IDENTIFIER
+             | "stock" IDENTIFIER | "price" IDENTIFIER
+             | "revenue" | "profit"
+             | "(" expression ")"
 ```
 
 ## Parse output format
 
-The parser prints the AST with prefix notation. The implementation in `print_ast.rs` produces output like:
+`--parse` prints the AST of each expression in prefix notation. Numbers print the way Rust prints an `f64` in debug form, so `2` appears as `2.0`.
 
 ```text
-(+ 2 (* 3 4))
+(+ 2.0 (* 3.0 4.0))
 ```
 
 Grouping is printed as:
@@ -184,10 +182,18 @@ Grouping is printed as:
 (group (...))
 ```
 
-and unary expressions are printed as:
+unary expressions as:
 
 ```text
 (- x)
+```
+
+and assignment, variables and product lookups as:
+
+```text
+(= a (= b 1.0))
+a
+(price Soda)
 ```
 
 ## Semantics
@@ -250,24 +256,64 @@ This is the rule implemented by `Value::is_truthy()` in `src/value.rs`.
 - `==` and `!=` work across any pair of values and return booleans
 - unary `-` requires a number
 - unary `!` applies the truthiness rule to its operand
+- `and` / `or` short-circuit and return the deciding operand itself (see below)
 
-These rules are implemented in `src/evaluator.rs`.
+The operator rules live in `src/evaluator.rs` (the type checks) and `src/interpreter.rs` (the evaluation).
+
+### Variables and scope 
+
+| Decision | Rule |
+|---|---|
+| Paradigm | Imperative and dynamically typed. A program is a sequence of declarations and statements executed top to bottom. Expressions, including assignment, produce values. |
+| Declaration | `var x;` or `var x = expr;` creates a binding in the **current** scope. |
+| Mutability | Variables are mutable. `x = expr;` updates the **nearest existing** binding and never creates one. The value of an assignment expression is the assigned value. |
+| Scope | Lexical and block-structured. The top level is the global scope, and every `{ }` creates a child scope inside the current one. |
+| Lookup | Innermost scope first, then outward through the enclosing scopes. |
+| Shadowing | An inner `var` with the same name hides the outer binding for the rest of that block. The outer binding is untouched and visible again when the block ends. |
+| Redeclaration | Declaring a name that already exists in the **same** scope is a runtime error: `Variable 'x' already declared in this scope.` Declaring it in an inner scope is shadowing, not redeclaration. |
+| Uninitialized variable | `var x;` binds `nil`. |
+| Undefined name | Reading or assigning a name that is not bound anywhere is a **runtime error** with a line number (exit `70`). There is no separate static check. |
+| Binding time | A name is bound when its `var` statement executes. Which binding a name refers to is decided at run time by walking the scope chain, so using a name before its `var` has run is an undefined-variable error. |
+| Initializer order | The right side of `var x = expr;` is evaluated before `x` exists, so `{ var a = a + 1; }` reads the outer `a`. |
+| Storage lifetime | A variable lives until its scope ends: the end of its block, or the end of the program for globals. Products live for the whole run (see below). |
+| Scope restore | When a block ends, including when a runtime error stops it, the previous scope is restored. |
+
+Products are not variables. `product Soda price 10 stock 5;` creates an entry in a store that is kept apart from the variable scopes:
+
+- `price Soda` and `stock Soda` read it. A name that was never declared is a runtime error: `Unknown product 'Soda'.`
+- Price and stock must be non-negative numbers (`Price cannot be negative.`, `Stock must be a number.` and so on). Both are checked before anything is stored.
+- Declaring the same product twice is a runtime error: `Product 'Soda' already exists.`
+- A product is not block scoped. One declared inside a block is still there after the block ends.
+- `var Soda = 1;` and `product Soda ...` do not collide, because variables and products are separate namespaces.
+- `revenue` and `profit` read the running totals. Nothing updates them until `sell`, `restock` and `expense` exist, so both are `0`.
+
+### Output convention
+
+- `show expr;` evaluates the expression and prints its value followed by a newline to stdout.
+- In file mode, an expression statement such as `3 + 4;` or `a = 2;` is evaluated and its value is discarded.
+- In the REPL, an expression statement prints its value. A declaration prints nothing.
+- A program has no result value. A run that finishes without error exits `0`.
+- Output printed before a runtime error stays printed; nothing after the error runs.
 
 ### Runtime errors
 
-Runtime errors are raised only when a value is invalid for the operator being applied. Examples include:
+Runtime errors are raised only when a value is invalid for the operation being applied. Examples include:
 
 - negating a string
 - subtracting a number from a string
 - comparing a number to a string
 - dividing by zero
+- reading or assigning an undefined variable
+- redeclaring a variable in the same scope
+- using an unknown product
 
 A runtime error:
 
 - prints to stderr
 - includes the source line number
 - uses exit code `70` in file mode
-- leaves the REPL alive so the user can continue entering expressions
+- stops the program at that point
+- leaves the REPL alive so the user can continue entering statements, with its earlier variables intact
 
 Example format:
 
@@ -275,8 +321,29 @@ Example format:
 [line 3] Runtime error: Operands must be numbers.
 ```
 
+REPL session showing that variables survive an error and that a block's scope is gone afterwards:
+
+```text
+> var a = 5
+> a
+5
+> a = a + 1
+6
+> nope
+[line 4] Runtime error: Undefined variable 'nope'.
+> { var b = 1; show b; }
+1
+> b
+[line 6] Runtime error: Undefined variable 'b'.
+> a
+6
+```
+
 ## Control flow and functions
-Logical operators return: the operand value itself (e.g. `nil or "hello"` produces `"hello"`)
+
+Logical operators return the operand value itself (e.g. `nil or "hello"` produces `"hello"`). `and` returns the left operand if it is falsey, otherwise the right one; `or` returns the left operand if it is truthy, otherwise the right one.
+
+`check`, `else`, `while` and `return` are reserved keywords. Their statements are not implemented yet. Functions do not exist yet.
 
 ## Native functions
 
@@ -289,18 +356,31 @@ Logical operators return: the operand value itself (e.g. `nil or "hello"` produc
 
 ## Errors and diagnostics
 
-Message format:
+All diagnostics are written to stderr in one of these forms:
 
 ```text
-[line 2] Error at `fun`: Expect expression.
-[line 4] Runtime error: queried product not found
+[line N] Error: MESSAGE                      lexical error (from the scanner)
+[line N] Error at 'TOKEN': MESSAGE           syntax error at a token
+[line N] Error at end: MESSAGE               syntax error at the end of the input
+[line N] Runtime error: MESSAGE              runtime error
 ```
 
-|                 Failure                           | Exit code |
-|                     ---                           |   ---     |
-| unterminated string/invalid character             |     65    |
-| missing semicolon/unexpected token                |     65    |
-| undefined variable/arity mismatch/missing product |     70    |
+A real static error and a real runtime error:
+
+```text
+[line 2] Error at 'show': Expect ';' after value.
+[line 3] Runtime error: Undefined variable 'b'.
+```
+
+The parser does not stop at the first mistake. After each syntax error it skips to the end of that statement and keeps going, so one run can report several errors. If there is any lexical or syntax error, nothing is executed.
+
+| Failure | Exit code |
+|---|---|
+| lexical error (e.g. unexpected character, unterminated string) | 65 |
+| syntax error (e.g. missing `;`, unclosed block, invalid assignment target) | 65 |
+| unreadable file | 65 |
+| runtime error (e.g. undefined variable, division by zero, redeclaration) | 70 |
+| bad command-line usage | 64 |
 
 
 ## Testing conventions
@@ -326,47 +406,51 @@ tests/lab5/natives/update-wrong-type.suki
 tests/lab5/natives/update-negative.suki
 ```
 
-Run locally with:
-
 ```bash
 curl -sSL https://raw.githubusercontent.com/WhiteLicorice/cmsc-124-harness/v1.1/run_tests.py -o run_tests.py
 ./build.sh
+python3 run_tests.py tests/lab0
 python3 run_tests.py tests/lab1
+python3 run_tests.py tests/lab2
+python3 run_tests.py tests/lab3
+python3 run_tests.py tests/lab4
 ```
 
 ## Sample code
 
-```suki
-// sari-sari store simulation (daily inventory check)
+`examples/store_day.suki`: two customers at a sari-sari store, a running total, and a promo discount that exists only inside one block.
 
-product pancit_canton price 15 stock 20;
-product skyflakes price 9 stock 30;
-product niskape price 10 stock 10;
+```
+product Coke price 15 stock 24;
+product Chips price 12 stock 30;
+product Candy price 2 stock 100;
 
-var revenue_today = 0;
+var total = 0;       // lives for the whole day (global scope)
+var discount = 0;    // no discount by default
 
-fun make_restock_guard(threshold, target_stock) {
-    fun ensure_level(item) {
-        var current = stock_of(item);
-        check current < threshold {
-            update_stock(item, target_stock);
-            return true;
-        }
-        return false;
-    }
-    return ensure_level;
+show "Customer 1";
+{
+  var coke = 2;
+  var candy = 5;
+  var bill = coke * price Coke + candy * price Candy;   // 30 + 10 = 40
+  show bill;
+  total = total + bill;      // no var: updates the global total
 }
 
-fun record_sale(item, unit_price, qty) {
-    var current = stock_of(item);
-    update_stock(item, current - qty);
-    revenue_today = revenue_today + (unit_price * qty);
+show "Customer 2 (promo: 5 off)";
+{
+  var discount = 5;          // shadows the global discount, only in here
+  var chips = 3;
+  var bill = chips * price Chips - discount;            // 36 - 5 = 31
+  show bill;
+  total = total + bill;
 }
 
-var keep_stocked = make_restock_guard(10, 25);
-
-show "+--- CURRENT INVENTORY ---+";
-stocks();
+show "Total sales";
+show total;                  // 71
+show "Global discount unchanged";
+show discount;               // 0
+```
 
 
 
@@ -393,27 +477,14 @@ show "+--- CLOSE INVENTORY ---+";
 stocks();
 show revenue_today;
 ```
-
-Output
-```text
-+--- CURRENT INVENTORY ---+
-niskape 10
-pancit_canton 20
-skyflakes 30
-[done printing]
-+--- RESTOCK AUDIT ---+
-true
-false
-+--- CLOSE INVENTORY ---+
-niskape 25
-pancit_canton 16
-skyflakes 18
-[done printing]
-198
-```
-Run the showcase script from the repository root with:
-```bash
-./run examples/example0.suki
+Customer 1
+40
+Customer 2 (promo: 5 off)
+31
+Total sales
+71
+Global discount unchanged
+0
 ```
 
 ## Design rationale
