@@ -418,7 +418,7 @@ product Chips price 12 stock 30;
 product Candy price 2 stock 100;
 
 var total = 0;       // lives for the whole day (global scope)
-var discount = 0;    // no discount by default
+var discount = 0;    // percent off, none by default
 
 show "Customer 1";
 {
@@ -429,17 +429,18 @@ show "Customer 1";
   total = total + bill;      // no var: updates the global total
 }
 
-show "Customer 2 (promo: 5 off)";
+show "Customer 2 (promo: 25 percent off)";
 {
-  var discount = 5;          // shadows the global discount, only in here
+  var discount = 25;         // shadows the global discount, only in here
   var chips = 3;
-  var bill = chips * price Chips - discount;            // 36 - 5 = 31
+  var bill = chips * price Chips;                       // 36
+  bill = bill - bill * discount / 100;                  // 36 - 9 = 27
   show bill;
   total = total + bill;
 }
 
 show "Total sales";
-show total;                  // 71
+show total;                  // 67
 show "Global discount unchanged";
 show discount;               // 0
 ```
@@ -449,10 +450,10 @@ Output:
 ```
 Customer 1
 40
-Customer 2 (promo: 5 off)
-31
+Customer 2 (promo: 25 percent off)
+27
 Total sales
-71
+67
 Global discount unchanged
 0
 ```
