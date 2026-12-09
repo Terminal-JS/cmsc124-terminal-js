@@ -1,0 +1,2 @@
+stocks();
+// expect: [no products recorded]

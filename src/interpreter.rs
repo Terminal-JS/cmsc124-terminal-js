@@ -45,14 +45,16 @@ impl Default for Interpreter {
 impl Interpreter {
 
     pub fn new() -> Self {
-        Interpreter {
+        let interpreter = Interpreter{
             env:        Environment::new_ref(),
             store:      Store::new(),
             revenue:    0.0,
             costs:      0.0,
             expenses:   0.0,
             call_depth: 0,
-        }
+        };
+        crate::natives::register(&interpreter.env);
+        interpreter
     }
     
 
@@ -179,9 +181,16 @@ impl Interpreter {
                     args.push(self.evaluate(arg)?);
                 }
 
+                let arity = match &callee_val {
+                    Value::Function(func) => func.params.len(),
+                    Value::Native(native) => native.arity,
+                    _ => return Err(RuntimeError::new(paren, "Can only call functions.")),
+                };
+
+                Self::check_arity(paren, arity, args.len())?;
+
                 match callee_val {
                     Value::Function(func) => {
-                        Self::check_arity(paren, func.params.len(), args.len())?;
                         self.check_call_depth(paren)?;
 
                         let scope = Environment::child_of(&func.closure);
@@ -198,7 +207,10 @@ impl Interpreter {
                         }
                     }
 
-                    _ => Err(RuntimeError::new(paren, "Can only call functions.")),
+                    Value::Native(native) => (native.func)(&mut self.store, &args)
+                        .map_err(|msg| RuntimeError::new(paren, &msg)),
+                    
+                    _ => unreachable!(),
                 }
             }
         }

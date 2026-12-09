@@ -137,34 +137,37 @@ The fields are:
 ## Grammar
 
 ```
-program     -> statement*
-statement   -> product | sell | restock | expense
-             | calculate | show | check | block
+program       -> declaration* EOF
+declaration   -> funDecl | varDecl | productDecl | statement
+varDecl       -> "var" IDENTIFIER ( "=" expression )? ";"
+funDecl       -> "fun" IDENTIFIER "(" parameters? ")" block
+parameters    -> IDENTIFIER ( "," IDENTIFIER )*
+productDecl   -> "product" IDENTIFIER "price" expression "stock" expression ";"
 
-while_stmt  -> "while" expression block
-return_stmt ->  "return" expression?
+statement     -> returnStmt | showStmt | whileStmt | checkStmt | block | exprStmt
+returnStmt    -> "return" expression? ";"
+showStmt      -> "show" expression ";"
+whileStmt     -> "while" expression block
+checkStmt     -> "check" expression block ( "else" block )?
+block         -> "{" declaration* "}"
+exprStmt      -> expression ";"
 
-product     -> "product" IDENTIFIER "price" expression "stock" expression
-sell        -> "sell" IDENTIFIER "quantity" expression
-restock     -> "restock" IDENTIFIER "quantity" expression "cost" expression
-expense     -> "expense" IDENTIFIER "cost" expression
-calculate   -> "calculate" ( "revenue" | "profit" )
-show        -> "show" expression
-check       -> "check" expression block ( "else" block )?
-block       -> "{" statement* "}"
-
-expression  -> logic_or
-logic_or    -> logic_and ( "or" logic_and )*
-logic_and   -> equality ( "and" equality )*
-equality    -> comparison ( ( "!=" | "==" ) comparison )*
-comparison  -> term ( ( ">" | ">=" | "<" | "<=" ) term )*
-term        -> factor ( ( "-" | "+" ) factor )*
-factor      -> unary ( ( "/" | "*" ) unary )*
-unary       -> ( "!" | "-" ) unary | primary
-primary     -> NUMBER | STRING | "true" | "false" | "nil"
-             | "stock" IDENTIFIER | "price" IDENTIFIER
-             | "revenue" | "profit"
-             | "(" expression ")"
+expression    -> assignment
+assignment    -> IDENTIFIER "=" assignment | logic_or
+logic_or      -> logic_and ( "or" logic_and )*
+logic_and     -> equality ( "and" equality )*
+equality      -> comparison ( ( "!=" | "==" ) comparison )*
+comparison    -> term ( ( ">" | ">=" | "<" | "<=" ) term )*
+term          -> factor ( ( "-" | "+" ) factor )*
+factor        -> unary ( ( "/" | "*" ) unary )*
+unary         -> ( "!" | "-" ) unary | call
+call          -> primary ( "(" arguments? ")" )*
+arguments     -> expression ( "," expression )*
+primary       -> NUMBER | STRING | "true" | "false" | "nil"
+               | IDENTIFIER
+               | "stock" IDENTIFIER | "price" IDENTIFIER
+               | "revenue" | "profit"
+               | "(" expression ")"
 ```
 
 ## Parse output format
@@ -280,28 +283,27 @@ Logical operators return: the operand value itself (e.g. `nil or "hello"` produc
 
 | Name | Arguments | Returns | Notes |
 |---|---|---|---|
-| [name] | [count and types] | [type] | [caveats] |
-
+| `stocks` | `0` | `nil` | Prints sorted `name stock` lines (using `Value` display formatting) and `[done printing]`, or `[no products recorded]` if empty; prints, not composable; no persistence between runs |
+| `stock_of` | `1` (`string`) | `number` | Returns current stock for a product name; runtime error (`queried product not found`) if missing; no persistence between runs |
+| `update_stock` | `2` (`string`, `number`) | `nil` | Replaces product stock (**replaces, not adds**); rejects negative stock (`Stock cannot be negative.`) and missing products (`queried product not found`); no persistence between runs |
 
 ## Errors and diagnostics
 
 Message format:
 
-```
-[one real static error]
-[one real runtime error]
+```text
+[line 2] Error at `fun`: Expect expression.
+[line 4] Runtime error: queried product not found
 ```
 
-
-| Failure | Exit code |
-|---|---|
-| [lexical error] | 65 |
-| [syntax error] | 65 |
-| [runtime error] | 70 |
+|                 Failure                           | Exit code |
+|                     ---                           |   ---     |
+| unterminated string/invalid character             |     65    |
+| missing semicolon/unexpected token                |     65    |
+| undefined variable/arity mismatch/missing product |     70    |
 
 
 ## Testing conventions
-
 
 | Folder | Activity | Mode | Flag |
 |---|---|---|---|
@@ -312,8 +314,16 @@ Message format:
 | tests/lab5 | Functions | inline | none |
 
 
-```
-[specific tests]...
+```text
+tests/lab5/natives/stock-natives.suki
+tests/lab5/natives/stocks-empty.suki
+tests/lab5/natives/native-values.suki
+tests/lab5/natives/stock-of-missing.suki
+tests/lab5/natives/update-missing.suki
+tests/lab5/natives/stocks-too-many.suki
+tests/lab5/natives/update-too-few.suki
+tests/lab5/natives/update-wrong-type.suki
+tests/lab5/natives/update-negative.suki
 ```
 
 Run locally with:
@@ -326,30 +336,112 @@ python3 run_tests.py tests/lab1
 
 ## Sample code
 
-```
-[a short program]
+```suki
+// sari-sari store simulation (daily inventory check)
+
+product pancit_canton price 15 stock 20;
+product skyflakes price 9 stock 30;
+product niskape price 10 stock 10;
+
+var revenue_today = 0;
+
+fun make_restock_guard(threshold, target_stock) {
+    fun ensure_level(item) {
+        var current = stock_of(item);
+        check current < threshold {
+            update_stock(item, target_stock);
+            return true;
+        }
+        return false;
+    }
+    return ensure_level;
+}
+
+fun record_sale(item, unit_price, qty) {
+    var current = stock_of(item);
+    update_stock(item, current - qty);
+    revenue_today = revenue_today + (unit_price * qty);
+}
+
+var keep_stocked = make_restock_guard(10, 25);
+
+show "+--- CURRENT INVENTORY ---+";
+stocks();
+
+
+
+
+// morning rush hour: sell 1 pack of pancit_canton per customer (4 total)
+var customer = 1;
+while customer <= 4 {
+    record_sale("pancit_canton", 15, 1);
+    customer = customer + 1;
+}
+
+record_sale("skyflakes", 9, 12);
+record_sale("niskape", 10, 3);
+
+
+
+
+// audit inventory & top up anything below threshold
+show "+--- RESTOCK AUDIT ---+";
+show keep_stocked("niskape");       // true (was 7, updated to 25)
+show keep_stocked("pancit_canton"); // false (at 16 >= 10)
+
+show "+--- CLOSE INVENTORY ---+";
+stocks();
+show revenue_today;
 ```
 
-Output:
-
+Output
+```text
++--- CURRENT INVENTORY ---+
+niskape 10
+pancit_canton 20
+skyflakes 30
+[done printing]
++--- RESTOCK AUDIT ---+
+true
+false
++--- CLOSE INVENTORY ---+
+niskape 25
+pancit_canton 16
+skyflakes 18
+[done printing]
+198
 ```
-[its output]
+Run the showcase script from the repository root with:
+```bash
+./run examples/example0.suki
 ```
 
 ## Design rationale
 
-[Why the language is the way it is. Cover the choices that surprised you, the
-features you cut, and the decisions you reversed. Specific reasons, not
-approval of your own work.]
+- Keeping product inventory in `Store` separate from lexical variable scopes prevents accidental shadowing between store items and local variables while letting `stocks()` sort keys deterministically so output never depends on `HashMap` iteration order.
+- Storing native functions as `Value::Native(Rc<NativeFn>)` with a shared arity before branching lets user-defined and native calls share argument validation while keeping call-depth tracking scoped to interpreted frames.
+- Having `update_stock` replace rather than add makes target-level adjustments explicit and avoids ambiguity with `restock` when setting exact counts.
 
 ## Known limitations
 
-- [What doesn't work, what is unimplemented, where behavior is worse than you
-  would like.]
+- `update_stock()` replaces the product's stock directly rather than adding to it: use `restock()` if additive restocking is desired.
+- `stocks()` writes directly to standard output and returns `nil`, so its printed output cannot be captured or composed inside expressions.
+- Store products and updated stock counts exist only in memory during a single run and **do not persist** across runs.
+- `NaN` numeric values in stock/price checks can by-pass checking if it's less than `0.0` (`< 0.0`) comparisons if produced by floating-point expressions.
 
-## Changelog
+| **Listed in `README.md`, not implemented in `parser.rs`** |
+| :--- |
+| `sell`, `restock`, `expense`, and `calculate` appear in `README.md`'s `statement` rule (and in `is_statement_start()`), but `Parser::statement()` does not parse them (they fall through to `expression_stmt()`) |
+| In `primary`, `README.md` didn't show `IDENTIFIER` (variable lookup) or `call` (`primary ( "(" arguments? ")" )*`), even though `parser.rs` parses both (`Expr::Variable` and `call()` / `finish_call()`) |
+
+
+## Change log
 
 
 | Activity | What changed in the language |
 |---|---|
-| Lab 1 | [entry] |
+| Lab 1 | added lexical scanner, token format, and `sysexits` exit codes (`65`, ` 70`) |
+| Lab 2 | added a recursively descending parser, AST formatting, and operator precedence |
+| Lab 3 | added expression evaluation, truthiness, `Value` formatting, and runtime errors |
+| Lab 4 | added statements, block, lexical scoping, control flow (`check`, `while`), and store/accounting constructs |
+| Lab 5 | added `fun` declarations, `return` unwinding, closures, call-depth, and `stocks`, `stock_of`, and `update_stock` native functions |

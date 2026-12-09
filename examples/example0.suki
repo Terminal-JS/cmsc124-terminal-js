@@ -1,0 +1,55 @@
+// sari-sari store simulation (daily inventory check)
+
+product pancit_canton price 15 stock 20;
+product skyflakes price 9 stock 30;
+product niskape price 10 stock 10;
+
+var revenue_today = 0;
+
+fun make_restock_guard(threshold, target_stock) {
+    fun ensure_level(item) {
+        var current = stock_of(item);
+        check current < threshold {
+            update_stock(item, target_stock);
+            return true;
+        }
+        return false;
+    }
+    return ensure_level;
+}
+
+fun record_sale(item, unit_price, qty) {
+    var current = stock_of(item);
+    update_stock(item, current - qty);
+    revenue_today = revenue_today + (unit_price * qty);
+}
+
+var keep_stocked = make_restock_guard(10, 25);
+
+show "+--- CURRENT INVENTORY ---+";
+stocks();
+
+
+
+
+// morning rush hour: sell 1 pack of pancit_canton per customer (4 total)
+var customer = 1;
+while customer <= 4 {
+    record_sale("pancit_canton", 15, 1);
+    customer = customer + 1;
+}
+
+record_sale("skyflakes", 9, 12);
+record_sale("niskape", 10, 3);
+
+
+
+
+// audit inventory & top up anything below threshold
+show "+--- RESTOCK AUDIT ---+";
+show keep_stocked("niskape");       // true (was 7, updated to 25)
+show keep_stocked("pancit_canton"); // false (at 16 >= 10)
+
+show "+--- CLOSE INVENTORY ---+";
+stocks();
+show revenue_today;
