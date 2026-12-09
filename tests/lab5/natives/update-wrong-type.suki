@@ -1,0 +1,3 @@
+product apple price 10 stock 5;
+update_stock("apple", "x");
+// expect runtime error: Expected a number stock value for update_stock.

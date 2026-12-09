@@ -1,0 +1,3 @@
+fun double(n) { return n * 2; }
+show double;    // expect: <fn double>
+show double == double;    // expect: true

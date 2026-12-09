@@ -1,0 +1,3 @@
+product apple price 10 stock 5;
+update_stock("apple");
+// expect runtime error: Expected 2 arguments but got 1.

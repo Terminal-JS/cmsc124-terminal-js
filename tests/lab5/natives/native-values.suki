@@ -1,0 +1,2 @@
+show stocks; // expect: <native fn stocks>
+show stocks == stocks; // expect: true

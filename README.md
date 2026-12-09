@@ -350,8 +350,9 @@ Logical operators return the operand value itself (e.g. `nil or "hello"` produce
 
 | Name | Arguments | Returns | Notes |
 |---|---|---|---|
-| [name] | [count and types] | [type] | [caveats] |
-
+| `stocks` | `0` | `nil` | Prints sorted `name stock` lines (using `Value` display formatting) and `[done printing]`, or `[no products recorded]` if empty; prints, not composable; no persistence between runs |
+| `stock_of` | `1` (`string`) | `number` | Returns current stock for a product name; runtime error (`queried product not found`) if missing; no persistence between runs |
+| `update_stock` | `2` (`string`, `number`) | `nil` | Replaces product stock (**replaces, not adds**); rejects negative stock (`Stock cannot be negative.`) and missing products (`queried product not found`); no persistence between runs |
 
 ## Errors and diagnostics
 
@@ -384,7 +385,6 @@ The parser does not stop at the first mistake. After each syntax error it skips 
 
 ## Testing conventions
 
-
 | Folder | Activity | Mode | Flag |
 |---|---|---|---|
 | tests/lab1 | Scanner | sidecar | `--tokenize` |
@@ -394,8 +394,16 @@ The parser does not stop at the first mistake. After each syntax error it skips 
 | tests/lab5 | Functions | inline | none |
 
 
-```
-[specific tests]...
+```text
+tests/lab5/natives/stock-natives.suki
+tests/lab5/natives/stocks-empty.suki
+tests/lab5/natives/native-values.suki
+tests/lab5/natives/stock-of-missing.suki
+tests/lab5/natives/update-missing.suki
+tests/lab5/natives/stocks-too-many.suki
+tests/lab5/natives/update-too-few.suki
+tests/lab5/natives/update-wrong-type.suki
+tests/lab5/natives/update-negative.suki
 ```
 
 ```bash
@@ -444,8 +452,30 @@ show "Global discount unchanged";
 show discount;               // 0
 ```
 
-Output:
 
+
+
+// morning rush hour: sell 1 pack of pancit_canton per customer (4 total)
+var customer = 1;
+while customer <= 4 {
+    record_sale("pancit_canton", 15, 1);
+    customer = customer + 1;
+}
+
+record_sale("skyflakes", 9, 12);
+record_sale("niskape", 10, 3);
+
+
+
+
+// audit inventory & top up anything below threshold
+show "+--- RESTOCK AUDIT ---+";
+show keep_stocked("niskape");       // true (was 7, updated to 25)
+show keep_stocked("pancit_canton"); // false (at 16 >= 10)
+
+show "+--- CLOSE INVENTORY ---+";
+stocks();
+show revenue_today;
 ```
 Customer 1
 40
@@ -459,18 +489,30 @@ Global discount unchanged
 
 ## Design rationale
 
-[Why the language is the way it is. Cover the choices that surprised you, the
-features you cut, and the decisions you reversed. Specific reasons, not
-approval of your own work.]
+- Keeping product inventory in `Store` separate from lexical variable scopes prevents accidental shadowing between store items and local variables while letting `stocks()` sort keys deterministically so output never depends on `HashMap` iteration order.
+- Storing native functions as `Value::Native(Rc<NativeFn>)` with a shared arity before branching lets user-defined and native calls share argument validation while keeping call-depth tracking scoped to interpreted frames.
+- Having `update_stock` replace rather than add makes target-level adjustments explicit and avoids ambiguity with `restock` when setting exact counts.
 
 ## Known limitations
 
-- [What doesn't work, what is unimplemented, where behavior is worse than you
-  would like.]
+- `update_stock()` replaces the product's stock directly rather than adding to it: use `restock()` if additive restocking is desired.
+- `stocks()` writes directly to standard output and returns `nil`, so its printed output cannot be captured or composed inside expressions.
+- Store products and updated stock counts exist only in memory during a single run and **do not persist** across runs.
+- `NaN` numeric values in stock/price checks can by-pass checking if it's less than `0.0` (`< 0.0`) comparisons if produced by floating-point expressions.
 
-## Changelog
+| **Listed in `README.md`, not implemented in `parser.rs`** |
+| :--- |
+| `sell`, `restock`, `expense`, and `calculate` appear in `README.md`'s `statement` rule (and in `is_statement_start()`), but `Parser::statement()` does not parse them (they fall through to `expression_stmt()`) |
+| In `primary`, `README.md` didn't show `IDENTIFIER` (variable lookup) or `call` (`primary ( "(" arguments? ")" )*`), even though `parser.rs` parses both (`Expr::Variable` and `call()` / `finish_call()`) |
+
+
+## Change log
 
 
 | Activity | What changed in the language |
 |---|---|
-| Lab 1 | [entry] |
+| Lab 1 | added lexical scanner, token format, and `sysexits` exit codes (`65`, ` 70`) |
+| Lab 2 | added a recursively descending parser, AST formatting, and operator precedence |
+| Lab 3 | added expression evaluation, truthiness, `Value` formatting, and runtime errors |
+| Lab 4 | added statements, block, lexical scoping, control flow (`check`, `while`), and store/accounting constructs |
+| Lab 5 | added `fun` declarations, `return` unwinding, closures, call-depth, and `stocks`, `stock_of`, and `update_stock` native functions |
