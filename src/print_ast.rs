@@ -31,16 +31,6 @@ pub fn print(expr: &Expr) -> String {
 		Expr::Stock(name) => format!("(stock {})", name.lexeme()),
 		Expr::Price(name) => format!("(price {})", name.lexeme()),
 		Expr::Revenue(token) | Expr::Profit(token) => token.lexeme().to_string(),
-
-		Expr::Call { callee, paren: _, arguments } => {
-			let mut out = format!("(call {})", print(callee));
-			for arg in arguments {
-				out.push(' ');
-				out.push_str(&print(arg));
-			}
-			out.push(')');
-			out
-		}
     }
 }
 

@@ -10,29 +10,7 @@ pub enum Stmt {
     Expression(Expr),   // bare expression
     Block(Vec<Stmt>),   // { ... } runs children in a new scope
 
-    // control flow
-    While {
-        condition: Expr,
-        body: Vec<Stmt>,
-    },
-    Check {
-        condition: Expr,
-        then_branch: Vec<Stmt>,
-        else_branch: Option<Vec<Stmt>>,
-    },
-
     // declarations
     Var { name: Token, initializer: Option<Expr> },     // var x; / var x = e;
     Product { name: Token, price: Expr, stock: Expr },
-
-    Fun {
-        name: Token,
-        params: Vec<Token>,
-        body: Vec<Stmt>,
-    },
-
-    Return {
-        keyword: Token,
-        value: Option<Expr>,
-    }
 }

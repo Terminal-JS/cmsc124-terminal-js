@@ -35,18 +35,4 @@ impl Store {
     pub fn get_mut(&mut self, name: &str) -> Option<&mut Product> {
         self.products.get_mut(name)
     }
-
-    pub fn is_empty(&self) -> bool {
-        self.products.is_empty()
-    }
-
-    pub fn sorted_products(&self) -> Vec<(&str, &Product)> {
-        let mut entries: Vec<(&str, &Product)> = self
-            .products
-            .iter()
-            .map(|(name, product)| (name.as_str(), product))
-            .collect();
-        entries.sort_by(|(a, _), (b, _)| a.cmp(b));
-        entries
-    }
 }

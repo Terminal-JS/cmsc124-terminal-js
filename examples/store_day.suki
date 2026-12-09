@@ -1,0 +1,34 @@
+// examples/store_day.suki
+// A day at a sari-sari store: two customers, a running total for the day,
+// and a promo discount that only exists inside one block.
+
+product Coke price 15 stock 24;
+product Chips price 12 stock 30;
+product Candy price 2 stock 100;
+
+var total = 0;       // lives for the whole day (global scope)
+var discount = 0;    // percent off, none by default
+
+show "Customer 1";
+{
+  var coke = 2;
+  var candy = 5;
+  var bill = coke * price Coke + candy * price Candy;   // 30 + 10 = 40
+  show bill;
+  total = total + bill;      // no var: updates the global total
+}
+
+show "Customer 2 (promo: 25 percent off)";
+{
+  var discount = 25;         // shadows the global discount, only in here
+  var chips = 3;
+  var bill = chips * price Chips;                       // 36
+  bill = bill - bill * discount / 100;                  // 36 - 9 = 27
+  show bill;
+  total = total + bill;
+}
+
+show "Total sales";
+show total;                  // 67
+show "Global discount unchanged";
+show discount;               // 0

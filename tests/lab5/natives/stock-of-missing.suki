@@ -1,3 +1,0 @@
-product apple price 10 stock 5;
-stock_of("pear");
-// expect runtime error: queried product not found

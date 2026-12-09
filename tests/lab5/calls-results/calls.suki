@@ -1,8 +1,0 @@
-fun add(a, b) { return a + b; }
-fun five() { return 5; }
-show add(1, 2); // expect: 3
-show five();    // expect: 5
-fun nope() { }
-show nope();    // expect: nil
-fun bare() { return; }
-show bare();    // expect: nil
