@@ -35,7 +35,8 @@ The name uses suki, a familiar Filipino word for a regular customer, while the l
 | Code | Meaning |
 |---|---|
 | `0` | Clean run |
-| `65` | Input rejected before execution started (lexical error, syntax error, unreadable file, bad usage) |
+| `64` | Bad command-line usage |
+| `65` | Input rejected before execution started (lexical error, syntax error, unreadable file) |
 | `70` | Program started and then hit a runtime error |
 
 ## File extension
