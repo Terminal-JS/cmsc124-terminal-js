@@ -1,0 +1,12 @@
+var x = "global";
+{
+  var y = x + "!";
+  {
+    var x = "inner";
+    show x;          // inner
+    y = y + x;       // y is found one scope up, so it changes there
+  }
+  show y;            // global!inner
+  show x;            // global  (the inner x is gone)
+}
+show x;              // global
