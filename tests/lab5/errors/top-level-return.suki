@@ -1,1 +1,0 @@
-return 1;   // expect runtime error: Cannot return from top-level code

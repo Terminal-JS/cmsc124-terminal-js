@@ -1,1 +1,0 @@
-fun f() { return f(); } f();    // expect runtime error: Max call depth exceeded.

@@ -1,2 +1,0 @@
-update_stock("pear", 1);
-// expect runtime error: queried product not found

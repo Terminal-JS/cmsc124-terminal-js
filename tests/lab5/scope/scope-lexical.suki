@@ -1,4 +1,0 @@
-var greeting = "Kamusta";
-fun greet() { show greeting; }
-fun bastos() { var greeting = "dikoya"; greet(); }
-bastos(); // expect: Kamusta

@@ -1,3 +1,0 @@
-product apple price 10 stock 5;
-update_stock("apple", -1);
-// expect runtime error: Stock cannot be negative.

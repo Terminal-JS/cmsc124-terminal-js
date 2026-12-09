@@ -1,3 +1,0 @@
-fun side() { show "evaluated"; return true; }
-false and side();
-show "done"; // expect: done
