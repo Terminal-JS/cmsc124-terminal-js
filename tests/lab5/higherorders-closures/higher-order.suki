@@ -1,0 +1,11 @@
+fun apply(f, x) { return f(x); }
+fun double(n) { return n * 2; }
+show apply(double, 4);  // expect: 8
+
+fun make_adder(base) { fun add(x) {return base + x; } return add; }
+var add2 = make_adder(2);
+var add10 = make_adder(10);
+show add2(3);    // expect: 5
+show add10(3);   // expect: 13
+show add2(3);    // expect: 5
+show make_adder(1)(1); // expect: 2

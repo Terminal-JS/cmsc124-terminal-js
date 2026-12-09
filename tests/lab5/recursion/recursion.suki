@@ -1,0 +1,9 @@
+fun sum(n) { check n == 0 { return 0; } return n + sum(n - 1); }
+show sum(0); // expect: 0
+show sum(4); // expect: 10
+
+fun even(n) { check n == 0 { return true; } return odd(n - 1); }
+fun odd(n)  { check n == 0 { return false; } return even(n - 1); }
+show even(4); // expect: true
+show odd(3);  // expect: true
+show even(3); // expect: false

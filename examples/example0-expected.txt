@@ -1,0 +1,14 @@
++--- CURRENT INVENTORY ---+
+niskape 10
+pancit_canton 20
+skyflakes 30
+[done printing]
++--- RESTOCK AUDIT ---+
+true
+false
++--- CLOSE INVENTORY ---+
+niskape 25
+pancit_canton 16
+skyflakes 18
+[done printing]
+198
