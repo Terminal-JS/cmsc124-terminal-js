@@ -43,7 +43,7 @@ The name uses suki, a familiar Filipino word for a regular customer, while the l
 
 `.suki`
 
-This matches the `ext` field in the Lab test manifests used by the harness, including `tests/lab3/manifest.json`.
+This matches the `ext` field in the Lab test manifests used by the harness. 
 
 ## Lexical structure
 
@@ -51,6 +51,7 @@ This matches the `ext` field in the Lab test manifests used by the harness, incl
 
 | Keyword | Purpose |
 |---|---|
+| `var` | Declares a variable in the current scope |
 | `product` | Declares an item sold by the store |
 | `price` | Introduces a product's selling price |
 | `stock` | Refers to a product's available quantity |
@@ -73,10 +74,11 @@ This matches the `ext` field in the Lab test manifests used by the harness, incl
 | `or` | Logical OR operator |
 | `return` | Exits a function block with an optional return value |
 
-
 ### Operators
+
 | Operator | Category | Operands | Associativity | Precedence |
 |---|---|---|---|---|
+| `=` | assignment | binary (name, value) | right | -1 (lowest) |
 | or | logical | binary | left | 0 |
 | and | logical | binary | left | 1 |
 | `<` | comparison | binary | left | 2 |
@@ -105,7 +107,7 @@ This matches the `ext` field in the Lab test manifests used by the harness, incl
 
 - Start characters: letters and `_`
 - Continue characters: letters, digits, and `_`
-- Case-sensitive: yes
+- Case-sensitive: yes (`a` and `A` are different names)
 - Keywords are reserved and cannot be used as identifiers
 
 ### Comments
@@ -117,9 +119,11 @@ This matches the `ext` field in the Lab test manifests used by the harness, incl
 ## Whitespace and termination
 
 - Whitespace is ignored outside of strings.
-- Expressions are evaluated one at a time in file mode.
-- Parentheses are the grouping delimiters.
-- The parser stops at the end of the current expression line.
+- Every declaration and statement ends with `;`.
+- In the REPL, the final `;` of a line may be left off.
+- Braces `{ }` group statements into a block. Parentheses group expressions.
+- File mode parses the whole file before running anything.
+- `--parse` and `--eval` keep their earlier rule: one expression per line.
 
 ## Token output format
 
@@ -138,23 +142,19 @@ The fields are:
 ## Grammar
 
 ```
-program     -> statement*
-statement   -> product | sell | restock | expense
-             | calculate | show | check | block
+program     -> declaration* EOF
 
-while_stmt  -> "while" expression block
-return_stmt ->  "return" expression?
+declaration -> varDecl | productDecl | statement
+varDecl     -> "var" IDENTIFIER ( "=" expression )? ";"
+productDecl -> "product" IDENTIFIER "price" expression "stock" expression ";"
 
-product     -> "product" IDENTIFIER "price" expression "stock" expression
-sell        -> "sell" IDENTIFIER "quantity" expression
-restock     -> "restock" IDENTIFIER "quantity" expression "cost" expression
-expense     -> "expense" IDENTIFIER "cost" expression
-calculate   -> "calculate" ( "revenue" | "profit" )
-show        -> "show" expression
-check       -> "check" expression block ( "else" block )?
-block       -> "{" statement* "}"
+statement   -> showStmt | block | exprStmt
+showStmt    -> "show" expression ";"
+exprStmt    -> expression ";"
+block       -> "{" declaration* "}"
 
-expression  -> logic_or
+expression  -> assignment
+assignment  -> IDENTIFIER "=" assignment | logic_or
 logic_or    -> logic_and ( "or" logic_and )*
 logic_and   -> equality ( "and" equality )*
 equality    -> comparison ( ( "!=" | "==" ) comparison )*
@@ -162,7 +162,7 @@ comparison  -> term ( ( ">" | ">=" | "<" | "<=" ) term )*
 term        -> factor ( ( "-" | "+" ) factor )*
 factor      -> unary ( ( "/" | "*" ) unary )*
 unary       -> ( "!" | "-" ) unary | primary
-primary     -> NUMBER | STRING | "true" | "false" | "nil"
+primary     -> NUMBER | STRING | "true" | "false" | "nil" | IDENTIFIER
              | "stock" IDENTIFIER | "price" IDENTIFIER
              | "revenue" | "profit"
              | "(" expression ")"
